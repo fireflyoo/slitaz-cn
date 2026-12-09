@@ -7,38 +7,38 @@ SHORT_DESC="Chinese input method"
 MAINTAINER="fireflyoo"
 LICENSE="GPL3"
 WEB_SITE="https://github.com/dgod/yong"
-TARBALL="$PACKAGE-$VERSION.tar.bz2"
-WGET_URL="git|git://github.com/dgod/yong.git git|git://github.com/dgod/build.js.git"
+TARBALL="$PACKAGE-$VERSION.zip"
+GITHASH="e3fb6dbd4886ef4f3ae18484d9e061831e870406"
+WGET_URL="$WEB_SITE/archive/$GITHASH.zip"
 BUILDJS="https://github.com/dgod/build.js/raw/master/build.js"
-
 DEPENDS="gtk+"
-BUILD_DEPENDS="node gtk+-dev gtk+3-dev ibus-dev"
-
+BUILD_DEPENDS="node git gtk+3-dev gtk+-dev ibus-dev qmake Qt5-dev"
+case "$ARCH" in
+	i486)
+		LINUX_ARCH="l32" ;;
+	*)
+		LINUX_ARCH="l64" ;;
+esac
 # Rules to configure and make the package.
 compile_rules()
 {
 cd $src
-[ ! -e $stuff/build.js ] && wget $BUILDJS -P $stuff
-cp $stuff/build.js .
-mkdir -p llib/l32
-mkdir -p cloud/l32
-mkdir -p gbk/l32
-mkdir -p mb/l32
-mkdir -p vim/l32
-mkdir -p im/IMdkit/l32
-
-mkdir -p im/l32-gtk2
-mkdir -p im/l32-gtk3
-mkdir -p config/l32-gtk2
-mkdir -p config/l32-gtk3
-mkdir -p im/gtk-im/l32-gtk2
-mkdir -p im/gtk-im/l32-gtk3
-sed -i 's/,"l32-gtk3"//' config/build.txt
-sed -i "s/,'l32-gtk3'//" im/build.txt
-#sed -i "s/,'l32-gtk3'//" im/gtk-im/build.txt
-sed -i '/-gtk3/d' install/build.txt
-sed -i 's/copy_build("l64");//' install/build.txt
-
+mkdir -p stuff
+[ ! -e stuff/build.js ] && wget $BUILDJS -P stuff
+cp stuff/build.js .
+mkdir -p llib/$LINUX_ARCH
+mkdir -p cloud/$LINUX_ARCH
+mkdir -p gbk/$LINUX_ARCH
+mkdir -p mb/$LINUX_ARCH
+mkdir -p vim/$LINUX_ARCH
+mkdir -p im/IMdkit/$LINUX_ARCH
+mkdir -p im/$LINUX_ARCH-gtk2
+mkdir -p im/$LINUX_ARCH-gtk3
+mkdir -p config/$LINUX_ARCH-gtk2
+mkdir -p config/$LINUX_ARCH-gtk3
+mkdir -p im/gtk-im/$LINUX_ARCH-gtk2
+mkdir -p im/gtk-im/$LINUX_ARCH-gtk3
+mkdir -p im/qt5-im/$LINUX_ARCH-qt5
 # modify shuangping rules
 sed -i -r  -e "s/'p'(,[1|2],\"\wh{0,1}un\")/'y'\1/g" \
 -e "s/'d'(,[1|2],\"\wh{0,1}uang\")/'l'\1/g" \
@@ -83,9 +83,9 @@ for name in skin skin0 skin1 skin2; do
          -e '/keyboard_img/d' im/skin/${name}.ini
 done
 # modify end
-node build.js l32
-node build.js -C im/gtk-im
-node build.js -C install copy
+node build.js $LINUX_ARCH
+node build.js $LINUX_ARCH -C im/gtk-im
+node build.js $LINUX_ARCH -C install copy
 }
 
 # Rules to gen a SliTaz package suitable for Tazpkg.
@@ -98,21 +98,21 @@ mkdir -p $fs/usr/share/yong
 
 cd $fs/usr/share/yong
 
-for item in mb skin l32; do
+for item in mb skin $LINUX_ARCH; do
   cp -a $src/install/yong/$item .
 done
 
 rm mb/english.txt -f
-rm l32/im-gtk -rf
+#rm $LINUX_ARCH/im-gtk -rf
 
 for item in bihua.bin normal.txt README.txt yong.ini keyboard.ini; do
   cp -a $src/install/yong/$item .
 done
-ln -sf ../share/yong/l32/yong-gtk2 $fs/usr/bin/yong
-ln -sf ../share/yong/l32/yong-config-gtk2 $fs/usr/bin/yong-config
+ln -sf ../share/yong/$LINUX_ARCH/yong-gtk2 $fs/usr/bin/yong
+ln -sf ../share/yong/$LINUX_ARCH/yong-config-gtk2 $fs/usr/bin/yong-config
 install -D $src/install/yong/locale/zh_CN.mo $fs/usr/share/locale/zh_CN/LC_MESSAGES/yong.mo
-install -D $src/install/yong/l32/gtk-im/im-yong-gtk2.so $fs/usr/lib/gtk-2.0/2.10.0/immodules/im-yong.so
-install -D $src/im/gtk-im/l32-gtk3/im-yong.so $fs/usr/lib/gtk-3.0/3.0.0/immodules/im-yong.so
+install -D $src/install/yong/$LINUX_ARCH/gtk-im/im-yong-gtk2.so $fs/usr/lib/gtk-2.0/2.10.0/immodules/im-yong.so
+install -D $src/im/gtk-im/$LINUX_ARCH-gtk3/im-yong.so $fs/usr/lib/gtk-3.0/3.0.0/immodules/im-yong.so
 }
 post_install()
 {
