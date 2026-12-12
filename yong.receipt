@@ -16,9 +16,11 @@ BUILD_DEPENDS="node git gtk+3-dev gtk+-dev ibus-dev Qt5-dev"
 case "$ARCH" in
         i486)
                 LINUX_ARCH="l32"
+		Y_ARCH="l64"
                 ;;
         *)
                 LINUX_ARCH="l64"
+		Y_ARCH="l32"
                 ;;
 esac
 # Rules to configure and make the package.
@@ -87,21 +89,9 @@ done
 mkdir -p /usr/lib/qt5/bin/
 ln -s /usr/bin/moc /usr/lib/qt5/bin/moc
 # modify end
+sed -i "/copy_build(\"$Y_ARCH\");/d" install/build.txt
 node build.js $LINUX_ARCH
-node build.js -C im/gtk-im
-if [ ! -e "llib/l32/libl.so" ]; then
-        ln -sf l64 llib/l32
-        ln -sf l64 vim/l32
-        ln -sf l64 mb/l32
-        ln -sf l64 gbk/l32
-        ln -sf l64 cloud/l32
-	ln -sf l64-gtk2 im/l32-gtk2
-	ln -sf l64-gtk2 im/gtk-im/l32-gtk2
-	ln -sf l64-gtk3 im/l32-gtk3
-	ln -sf l64-gtk3 im/gtk-im/l32-gtk3
-	ln -sf l64-gtk2 config/l32-gtk2
-	ln -sf l64-gtk3 config/l32-gtk3
-fi
+node build.js -C im/gtk-im $LINUX_ARCH
 node build.js -C install copy
 }
 
