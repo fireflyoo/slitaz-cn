@@ -1,4 +1,4 @@
-# SliTaz package receipt.
+# SliTaz package receipt v2.
 
 PACKAGE="yong"
 VERSION="2.5.0"
@@ -10,7 +10,9 @@ WEB_SITE="https://github.com/dgod/yong"
 TARBALL="$PACKAGE-$VERSION.zip"
 GITHASH="e3fb6dbd4886ef4f3ae18484d9e061831e870406"
 WGET_URL="$WEB_SITE/archive/$GITHASH.zip"
-BUILDJS="https://github.com/dgod/build.js/raw/master/build.js"
+BUILDJS="https://raw.githubusercontent.com/dgod/build.js/master/build.js"
+PROFILE="https://raw.githubusercontent.com/fireflyoo/slitaz-cn/master/yong/stuff/yong.sh"
+DESKTOP="https://raw.githubusercontent.com/fireflyoo/slitaz-cn/master/yong/stuff/yong-autostart.desktop"
 DEPENDS="gtk+3"
 BUILD_DEPENDS="node git gtk+3-dev gtk+-dev ibus-dev Qt5-dev"
 case "$ARCH" in
@@ -26,10 +28,12 @@ esac
 # Rules to configure and make the package.
 compile_rules()
 {
+mkdir -p $stuff
+[ ! -e $stuff/build.js ] && wget $BUILDJS -P $stuff
+[ ! -e $stuff/yong.sh ] && wget $PROFILE -P $stuff
+[ ! -e $stuff/yong-autostart.desktop] && wget $DESKTOP -P $stuff
 cd $src
-mkdir -p stuff
-[ ! -e stuff/build.js ] && wget $BUILDJS -P stuff
-cp stuff/build.js .
+cp $stuff/build.js .
 mkdir -p llib/$LINUX_ARCH
 mkdir -p cloud/$LINUX_ARCH
 mkdir -p gbk/$LINUX_ARCH
@@ -102,7 +106,6 @@ genpkg_rules()
 # cp -a $install/* $fs
 mkdir -p $fs/usr/bin
 mkdir -p $fs/usr/share/yong
-
 cd $fs/usr/share/yong
 
 for item in mb skin $LINUX_ARCH; do
@@ -117,15 +120,18 @@ for item in bihua.bin normal.txt README.txt yong.ini keyboard.ini; do
 done
 ln -sf ../share/yong/$LINUX_ARCH/yong-gtk3 $fs/usr/bin/yong
 ln -sf ../share/yong/$LINUX_ARCH/yong-config-gtk3 $fs/usr/bin/yong-config
+install -D $stuff/yong.sh $fs/etc/profile.d/yong.sh
+install -D $stuff/yong-autostart.desktop $fs/etc/xdg/autostart/yong-autostart.desktop
 install -D $src/install/yong/locale/zh_CN.mo $fs/usr/share/locale/zh_CN/LC_MESSAGES/yong.mo
 install -D $src/install/yong/$LINUX_ARCH/gtk-im/im-yong-gtk2.so $fs/usr/lib/gtk-2.0/2.10.0/immodules/im-yong.so
 install -D $src/im/gtk-im/$LINUX_ARCH-gtk3/im-yong.so $fs/usr/lib/gtk-3.0/3.0.0/immodules/im-yong.so
 }
-post_install()
-{
-gtk-query-immodules-2.0 --update-cache
-gtk-query-immodules-3.0 --update-cache
-}
+post_install()                                                                                                               
+{                                                                                                                                       
+        chroot "$1/" /usr/bin/gtk-query-immodules-3.0 --update-cache                                                                    
+        chroot "$1/" /usr/bin/gtk-query-immodules-2.0 --update-cache                                                                    
+}                                                                                                                                       
+                                                                                                                                        
 post_remove()
 {
 gtk-query-immodules-2.0 --update-cache
