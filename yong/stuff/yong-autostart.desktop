@@ -1,0 +1,17 @@
+[Desktop Entry]
+Name=Yong
+Name[zh_CN]=小小输入法
+Name[zh_TW]=小小輸入法
+GenericName=Input Method
+GenericName[zh_CN]=输入法
+GenericName[zh_TW]=輸入法
+Comment=Start Input Method
+Comment[zh_CN]=启动输入法
+Comment[zh_TW]=啓動輸入法
+Exec=yong -d
+Icon=yong
+Terminal=false
+Type=Application
+Categories=System;Utility;
+StartupNotify=false
+NoDisplay=true
