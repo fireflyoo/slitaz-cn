@@ -95,6 +95,8 @@ usb_modeswitch -v 1111 -p 1111 \
   -M "555342438765432100000000000010fd0000000000000000000000000000f3" \
   -2 "555342438765432100000000000010fd0000000000000000000000000000f2"
 sleep 3
+    modprobe -r aic8800_fdrv
+    modprobe aic8800_fdrv
 EOF
     chmod +x $fs/usr/sbin/aic8800-usb-switch.sh
 
@@ -119,6 +121,5 @@ post_install()
     # 触发一次 udev 规则重新加载
     udevadm control --reload-rules
     udevadm trigger --subsystem-match=usb --action=add
-
 
 }
