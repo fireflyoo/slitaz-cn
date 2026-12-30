@@ -1,0 +1,127 @@
+# SliTaz package receipt v2.
+
+PACKAGE="firmware-aic8800"
+VERSION="20261229"
+CATEGORY="network"
+SHORT_DESC="AIC8800 USB WiFi driver"
+MAINTAINER="fireflyoo"
+WEB_SITE="https://github.com/radxa-pkg/aic8800"
+LICENSE="GPL2"
+COOKOPTS="force-arch"
+TARBALL="$PACKAGE-$VERSION.tar.gz"
+WGET_URL="git|https://github.com/radxa-pkg/aic8800.git"
+BRANCH="main"
+
+DEPENDS="usb-modeswitch"
+BUILD_DEPENDS="linux-lts-module-headers git"
+
+compile_rules()
+{
+    cd $src
+
+    # 1. 进入 USB 驱动目录
+    cd src/USB/driver_fw/drivers/aic8800
+
+    # 2. 注入 strncpy 兼容头（Linux 7.2+ 已移除内核态 strncpy）
+    cat > strncpy-compat.h << 'EOF'
+#ifndef _AIC8800_STRNCPY_COMPAT_H
+#define _AIC8800_STRNCPY_COMPAT_H
+#include <linux/string.h>
+#include <linux/types.h>
+#ifdef strncpy
+#undef strncpy
+#endif
+static inline char *strncpy(char *dest, const char *src, size_t n)
+{
+    size_t i;
+    for (i = 0; i < n && src[i] != '\0'; i++)
+        dest[i] = src[i];
+    for (; i < n; i++)
+        dest[i] = '\0';
+    return dest;
+}
+#endif
+EOF
+
+    echo "ccflags-y += -include $(pwd)/strncpy-compat.h" >> aic8800_fdrv/Makefile
+
+    # 3. 应用仓库自带的 Debian 补丁序列（含 7.1/7.2/7.3 构建修复）
+    cd $src
+    if [ -f debian/patches/series ]; then
+        while read -r patchfile; do
+            [ -z "$patchfile" ] && continue
+            case "$patchfile" in \#*) continue ;; esac
+            if [ -f "debian/patches/$patchfile" ]; then
+                patch -p1 < "debian/patches/$patchfile" || true
+            fi
+        done < debian/patches/series
+    fi
+
+    # 4. 显式应用 PR #128 的固件路径修复补丁（Linux 7.3 kthread 文件系统隔离）
+    if [ -f debian/patches/fix-linux-7.3-usb-firmware-init-fs.patch ]; then
+        patch -p1 < debian/patches/fix-linux-7.3-usb-firmware-init-fs.patch || true
+    fi
+
+    # 5. 编译
+    cd src/USB/driver_fw/drivers/aic8800
+    KDIR="/lib/modules/$(uname -r)/build"
+
+    make KDIR="$KDIR" &&
+    make KDIR="$KDIR" install DESTDIR="$DESTDIR"
+}
+
+genpkg_rules()
+{
+    KVER=$(uname -r)
+    MODDIR="/lib/modules/$KVER/kernel/drivers/net/wireless/aic8800"
+
+    mkdir -p $fs/lib/modules/$KVER/kernel/drivers/net/wireless/aic8800
+    cp -a $MODDIR/*.ko \
+          $fs/lib/modules/$KVER/kernel/drivers/net/wireless/aic8800/
+
+    mkdir -p $fs/lib/firmware/aic8800D80
+    cp -a $src/src/USB/driver_fw/fw/aic8800D80/* \
+          $fs/lib/firmware/aic8800D80/
+
+    # 切换脚本
+    mkdir -p $fs/usr/sbin
+    cat > $fs/usr/sbin/aic8800-usb-switch.sh << 'EOF'
+#!/bin/sh
+LOG=/var/log/aic8800-usb-switch.log
+exec >>"$LOG" 2>&1
+echo "=== $(date) switch triggered ==="
+sleep 1
+usb_modeswitch -v 1111 -p 1111 \
+  -M "555342438765432100000000000010fd0000000000000000000000000000f3" \
+  -2 "555342438765432100000000000010fd0000000000000000000000000000f2"
+sleep 3
+EOF
+    chmod +x $fs/usr/sbin/aic8800-usb-switch.sh
+
+    # 加载模块脚本
+    cat > $fs/usr/sbin/aic8800-load.sh << 'EOF'
+#!/bin/sh
+LOG=/var/log/aic8800-usb-switch.log
+exec >>"$LOG" 2>&1
+echo "=== $(date) load modules ==="
+modprobe cfg80211
+modprobe aic_load_fw
+modprobe aic8800_fdrv
+EOF
+    chmod +x $fs/usr/sbin/aic8800-load.sh
+
+    # udev 规则
+    mkdir -p $fs/etc/udev/rules.d
+    cat > $fs/etc/udev/rules.d/99-aic8800-usb-mode.rules << 'EOF'
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="1111", ATTR{idProduct}=="1111", RUN+="/usr/sbin/aic8800-usb-switch.sh"
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="a69c", ATTR{idProduct}=="8d80", RUN+="/usr/sbin/aic8800-load.sh"
+EOF
+}
+
+post_install()
+{
+    # 触发一次 udev 规则重新加载
+    udevadm control --reload-rules 2>/dev/null || true
+    udevadm trigger --subsystem-match=usb 2>/dev/null || true
+
+}
