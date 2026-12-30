@@ -98,30 +98,27 @@ sleep 3
 EOF
     chmod +x $fs/usr/sbin/aic8800-usb-switch.sh
 
-    # 加载模块脚本
-    cat > $fs/usr/sbin/aic8800-load.sh << 'EOF'
-#!/bin/sh
-LOG=/var/log/aic8800-usb-switch.log
-exec >>"$LOG" 2>&1
-echo "=== $(date) load modules ==="
-modprobe cfg80211
-modprobe aic_load_fw
-modprobe aic8800_fdrv
-EOF
-    chmod +x $fs/usr/sbin/aic8800-load.sh
-
     # udev 规则
     mkdir -p $fs/etc/udev/rules.d
     cat > $fs/etc/udev/rules.d/99-aic8800-usb-mode.rules << 'EOF'
 ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="1111", ATTR{idProduct}=="1111", RUN+="/usr/sbin/aic8800-usb-switch.sh"
-ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="a69c", ATTR{idProduct}=="8d80", RUN+="/usr/sbin/aic8800-load.sh"
 EOF
+    # 追加开机触发到 local.sh，用标记注释包裹便于卸载时删除
+    mkdir -p $fs/etc/init.d
+    cat >> $fs/etc/init.d/local.sh << 'EOF'
+
+# AIC8800 USB trigger start
+udevadm trigger --subsystem-match=usb --action=add
+# AIC8800 USB trigger end
+EOF
+    chmod +x $fs/etc/init.d/local.sh
 }
 
 post_install()
 {
     # 触发一次 udev 规则重新加载
-    udevadm control --reload-rules 2>/dev/null || true
-    udevadm trigger --subsystem-match=usb 2>/dev/null || true
+    udevadm control --reload-rules
+    udevadm trigger --subsystem-match=usb --action=add
+
 
 }
